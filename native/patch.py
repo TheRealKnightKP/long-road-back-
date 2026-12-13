@@ -34,6 +34,8 @@ def must_sub(pattern, repl, text, label, flags=0):
     return new
 
 
+if not os.path.isdir(os.path.join(SRC, 'java', PKG)) or not os.path.isdir(os.path.join(SRC, 'res')):
+    sys.exit('patch.py: native/android sources are missing from the repo')
 if not os.path.isdir(MAIN):
     sys.exit('patch.py: run "npx cap add android" first')
 

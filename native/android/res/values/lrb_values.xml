@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="lrb_bg">#0F0F14</color>
+    <string name="lrb_widget_desc">Today\'s checkpoints, streak and boss HP</string>
+</resources>
