@@ -11,7 +11,7 @@ Day 1 = 12 Dec 2026, Day 53 = 2 Feb 2027.
 ## Put it on GitHub
 
 ```bash
-git remote add origin https://github.com/TheRealKnightKP/long-road-back.git   # create the empty repo first
+git remote add origin https://github.com/TheRealKnightKP/long-road-back-.git   # create the empty repo first
 git push -u origin main
 ```
 
