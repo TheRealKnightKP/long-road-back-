@@ -29,7 +29,8 @@
     notify: true,
     nags: true,
     phases: true,
-    phaseMonth: 0
+    phaseMonth: 0,
+    amrap: true
   };
 
   /* ---------- date helpers (local time) ---------- */

@@ -236,6 +236,7 @@
     h += '<h2>Options</h2><div class="card">' +
       set('Weekly rest day', '<span><input type="checkbox" data-set="restOn"' + (s.restDay.on ? ' checked' : '') + '> <select data-set="restWd">' + DOW.map((d, i) => '<option value="' + i + '"' + (s.restDay.wd === i ? ' selected' : '') + '>' + d + '</option>').join('') + '</select></span>') +
       set('Flare-up mode (halve reps next day)', '<input type="checkbox" data-set="lighten"' + (s.lighten ? ' checked' : '') + '>') +
+      set('Guide: as many reps as you can per set', '<input type="checkbox" data-set="amrap"' + (s.amrap ? ' checked' : '') + '>') +
       set('Monthly phases (explosive, then weights)', '<input type="checkbox" data-set="phases"' + (s.phases ? ' checked' : '') + '>') +
       set('Phase month (0 = automatic)', '<input type="number" min="0" max="60" data-set="phaseMonth" value="' + (s.phaseMonth || 0) + '">') +
       set('Reminders', '<input type="checkbox" data-set="notify"' + (s.notify ? ' checked' : '') + '>') +
@@ -303,6 +304,7 @@
       if (rem <= 0) return;
       if (id === 'run') steps.push({ t: 'run', id });
       else if (id === 'plank') steps.push({ t: 'hold', id, secs: rem });
+      else if (S.settings.amrap) steps.push({ t: 'amrap', id, rem, j: 1 });
       else {
         const sz = S.settings.setSize[id] || 10, sets = [];
         let n = rem; while (n > 0) { sets.push(Math.min(sz, n)); n -= sz; }
@@ -323,7 +325,7 @@
   async function keepAwake() { try { if (navigator.wakeLock) wake = await navigator.wakeLock.request('screen'); } catch (e) { /* ignore */ } }
   function openGuide(kind, i, steps) {
     if (!steps.length) { toast('Nothing left here.'); return; }
-    gd = { kind, i, steps, idx: 0, phase: 'ready', endAt: 0, startAt: 0, spent: 0 };
+    gd = { kind, i, steps, idx: 0, phase: 'ready', endAt: 0, startAt: 0, spent: 0, stay: false, last: {} };
     $('#guided').hidden = false; keepAwake();
     if (kind === 'stretch') startTimedPhase('prep', 3);
     gRender(); clearInterval(gTimer); gTimer = setInterval(gTick, 250);
@@ -340,7 +342,7 @@
     const title = gd.kind === 'stretch' ? 'Cool-down' : 'Checkpoint ' + (gd.i + 1);
     let body = '', foot = '';
     if (gd.phase === 'rest') {
-      const nx = gd.steps[gd.idx + 1];
+      const nx = gd.stay ? gd.steps[gd.idx] : gd.steps[gd.idx + 1];
       body = '<div class="muted">Rest</div><div class="big" id="gt">0:00</div><div class="muted">Next: ' + esc(stepName(nx)) + '</div>';
       foot = '<button data-g="plus">+15 s</button><button class="pri" data-g="skiprest">Skip rest</button>';
     } else if (st.t === 'set') {
@@ -349,6 +351,13 @@
       body = '<div class="muted">' + esc(g.title) + ' · set ' + st.j + ' of ' + st.of + '</div><div class="big">' + st.n + '</div><div class="mid">reps</div><div class="cue">' + esc(g.cue) + '</div>' + (pc ? '<div class="cue"><b>' + esc(pc) + '</b></div>' : '') +
         '<details class="gsteps"><summary>How to</summary><ol>' + g.steps.map(x => '<li>' + esc(x) + '</li>').join('') + '</ol></details>';
       foot = '<button data-g="skip">Skip</button><button class="pri" data-g="setdone">Set done ✓</button>';
+    } else if (st.t === 'amrap') {
+      const g = G.HOW[st.id], pc = S.settings.phases ? G.phaseCue(st.id, C.phaseMonth(S, todayKey()), st.j) : '';
+      body = '<div class="muted">' + esc(g.title) + ' · set ' + st.j + '</div><div class="big">' + st.rem + '</div><div class="mid">left</div><div class="cue">' + esc(g.cue) + '</div>' + (pc ? '<div class="cue"><b>' + esc(pc) + '</b></div>' : '') +
+        '<div class="cue"><b>Do as many as you can with good form, then log how many.</b></div>' +
+        '<label class="set"><span>Reps you did</span><input id="ar" type="number" inputmode="numeric" min="1" max="' + st.rem + '" value="' + Math.min(st.rem, gd.last[st.id] || 10) + '"></label>' +
+        '<details class="gsteps"><summary>How to</summary><ol>' + g.steps.map(x => '<li>' + esc(x) + '</li>').join('') + '</ol></details>';
+      foot = '<button data-g="skip">Skip</button><button class="pri" data-g="setdone">Log set ✓</button>';
     } else if (st.t === 'hold') {
       const g = G.HOW.plank;
       if (gd.phase === 'ready') { body = '<div class="muted">Plank</div><div class="big">' + st.secs + ' s</div><div class="cue">' + esc(g.cue) + '</div><div class="muted">Tap Start, you get 3 seconds to get into position.</div>'; foot = '<button data-g="skip">Skip</button><button class="pri" data-g="start">Start</button>'; }
@@ -369,6 +378,7 @@
   function stepName(st) {
     if (!st) return 'finish';
     if (st.t === 'set') return EXBY[st.id].name.split(' (')[0] + ' set ' + st.j + '/' + st.of + ' (' + st.n + ')';
+    if (st.t === 'amrap') return EXBY[st.id].name.split(' (')[0] + ' (' + st.rem + ' left)';
     if (st.t === 'hold') return 'Plank ' + st.secs + ' s';
     if (st.t === 'run') return '1 km run';
     return st.name + (st.side ? ' ' + st.side : '');
@@ -379,7 +389,7 @@
     if (gd.phase === 'rest') {
       const left = (gd.endAt - now) / 1000;
       if (el) el.textContent = mmss(left);
-      if (left <= 0) { beep(988, 0.25); buzz([200, 100, 200]); gd.idx++; gd.phase = 'ready'; if (gd.steps[gd.idx].t === 'str') startTimedPhase('prep', 3); gRender(); }
+      if (left <= 0) { beep(988, 0.25); buzz([200, 100, 200]); if (gd.stay) gd.stay = false; else gd.idx++; gd.phase = 'ready'; if (gd.steps[gd.idx].t === 'str') startTimedPhase('prep', 3); gRender(); }
     } else if (gd.phase === 'prep') {
       const left = (gd.endAt - now) / 1000;
       if (el) el.textContent = Math.max(1, Math.ceil(left));
@@ -396,6 +406,12 @@
   }
   function gDone(v) {
     const st = gd.steps[gd.idx], k = todayKey(), i = gd.i;
+    if (st.t === 'amrap') {
+      const el = $('#ar'), n = Math.max(1, Math.min(st.rem, Math.floor(+(el && el.value)) || 1));
+      C.addReps(S, k, i, st.id, n); st.rem -= n; st.j++; gd.last[st.id] = n; save();
+      if (st.rem > 0) { gd.stay = true; startTimedPhase('rest', S.settings.restSec); gd.phase = 'rest'; gRender(); return; }
+      gAdvance(false); return;
+    }
     if (st.t === 'set') C.addReps(S, k, i, st.id, st.n);
     else if (st.t === 'hold') { const c = C.day(S, k).cp[i]; c.plank = (c.plank || 0) + v; }
     else if (st.t === 'run') { const c = C.day(S, k).cp[i]; c.run = true; c.runSec = v; }
@@ -422,7 +438,7 @@
     else if (a === 'start') { if (st.t === 'hold') { startTimedPhase('prep', 3); } else startTimedPhase('run', 0); gRender(); }
     else if (a === 'holddone') { gDone(Math.max(1, Math.min(st.secs, Math.round((Date.now() - gd.startAt) / 1000)))); }
     else if (a === 'rundone') gDone(Math.round((Date.now() - gd.startAt) / 1000));
-    else if (a === 'skip') { gd.phase = 'ready'; if (gd.idx >= gd.steps.length - 1) finishGuide(); else { gd.idx++; if (gd.steps[gd.idx].t === 'str') startTimedPhase('prep', 3); gRender(); } }
+    else if (a === 'skip') { gd.phase = 'ready'; gd.stay = false; if (gd.idx >= gd.steps.length - 1) finishGuide(); else { gd.idx++; if (gd.steps[gd.idx].t === 'str') startTimedPhase('prep', 3); gRender(); } }
     else if (a === 'strnext') { gAdvance(false); }
     else if (a === 'plus') { gd.endAt += 15000; gTick(); }
     else if (a === 'skiprest') { gd.endAt = Date.now(); gTick(); }
@@ -484,7 +500,7 @@
     else if (k === 'restSec') s.restSec = Math.max(10, Math.min(180, +v || 45));
     else if (k === 'restOn') s.restDay.on = v;
     else if (k === 'restWd') s.restDay.wd = +v;
-    else if (k === 'lighten' || k === 'notify' || k === 'nags' || k === 'phases') s[k] = v;
+    else if (k === 'lighten' || k === 'notify' || k === 'nags' || k === 'phases' || k === 'amrap') s[k] = v;
     else if (k === 'phaseMonth') s.phaseMonth = Math.max(0, Math.min(60, Math.floor(+v) || 0));
     prev = null; save(); changed(); toast('Saved.');
   });
