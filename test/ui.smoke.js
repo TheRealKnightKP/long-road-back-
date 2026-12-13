@@ -12,6 +12,8 @@ const dom = new JSDOM(fs.readFileSync(path.join(web, 'index.html'), 'utf8').repl
 const w = dom.window;
 w.fetch = async () => ({ json: async () => JSON.parse(fs.readFileSync(path.join(web, 'story.json'), 'utf8')) });
 w.scrollTo = () => {};
+const calls = [];
+if (process.env.NATIVE) w.Capacitor = { isNativePlatform: () => true, nativePromise: async (p, m, o) => { calls.push(p + '.' + m); if (m === 'getPending') return { notifications: [] }; if (m === 'checkPermissions') return { display: 'granted' }; return {}; } };
 w.confirm = () => true;
 w.matchMedia = () => ({ matches: false });
 for (const f of ['core.js', 'guide.js']) w.eval(fs.readFileSync(path.join(web, f), 'utf8'));
@@ -65,6 +67,7 @@ const click = el => el.dispatchEvent(new w.MouseEvent('click', { bubbles: true }
   click($('#nav [data-t="stats"]')); await sleep(10);
   must(/Flare-up log/.test($('#app').textContent), 'stats shows flare log');
   if (errors.length) { console.error('ERRORS:\n' + errors.join('\n')); process.exit(1); }
+  if (process.env.NATIVE) { await sleep(1200); console.log('native calls:', [...new Set(calls)].join(', ')); if (!calls.includes('LongRoadWidget.setData') || !calls.includes('LocalNotifications.schedule')) { console.error('native bridge calls missing'); process.exit(1); } }
   console.log('UI smoke test passed');
   process.exit(0);
 })();

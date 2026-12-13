@@ -31,6 +31,11 @@ jobs:
       - name: Run game-logic tests
         run: npm test
 
+      - name: Run UI smoke tests (browser and simulated Android bridge)
+        run: |
+          node test/ui.smoke.js
+          NATIVE=1 node test/ui.smoke.js
+
       - name: Create Android project
         run: npx cap add android
 

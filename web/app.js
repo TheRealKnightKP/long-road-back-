@@ -7,8 +7,10 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const Cap = window.Capacitor;
   const isNative = !!(Cap && Cap.isNativePlatform && Cap.isNativePlatform());
-  const LN = isNative ? Cap.registerPlugin('LocalNotifications') : null;
-  const WG = isNative ? Cap.registerPlugin('LongRoadWidget') : null;
+  // Capacitor's bare bridge has no registerPlugin(); call native plugins by name instead.
+  const plugin = name => new Proxy({}, { get: (_, m) => o => Cap.nativePromise(name, String(m), o || {}) });
+  const LN = isNative ? plugin('LocalNotifications') : null;
+  const WG = isNative ? plugin('LongRoadWidget') : null;
   const EXBY = Object.fromEntries(C.EX.map(e => [e.id, e]));
   const ORDER = ['run', 'push', 'squat', 'back', 'crunch', 'legr', 'plank'];
 
@@ -515,5 +517,9 @@
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { render(); syncSoon(); if (gd) keepAwake(); } });
     if (!isNative && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   }
+  window.addEventListener('error', e => {
+    const a = document.getElementById('app');
+    if (a && !a.innerHTML.trim()) a.innerHTML = '<div class="card"><h3>Something broke</h3><p class="muted small">' + esc(e.message) + '<br>' + esc((e.filename || '').split('/').pop()) + ':' + e.lineno + '</p></div>';
+  });
   boot();
 })();
