@@ -1,0 +1,16 @@
+{
+  "appId": "com.franco.longroadback",
+  "appName": "Long Road Back",
+  "webDir": "web",
+  "android": {
+    "adjustMarginsForEdgeToEdge": "auto",
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_lrb",
+      "iconColor": "#d4af37"
+    }
+  },
+  "backgroundColor": "#0f0f14"
+}
