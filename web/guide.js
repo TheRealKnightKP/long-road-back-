@@ -116,5 +116,24 @@
     ['Late is fine', 'You can finish any checkpoint any time before midnight. Sets with rests in between are encouraged.']
   ];
 
-  root.Guide = { HOW, STRETCH, HEAT, RULES };
+  // Monthly phases (30-day blocks from Day 1). Only how the reps are done changes, never the counts.
+  const loadKg = m => (m >= 4 ? 5 + 2 * (m - 4) : 0);
+  const PHASES = [
+    [1, 'Base', 'Control and form. Nothing added yet.'],
+    [2, 'Explosive intro', 'First set of each checkpoint: the first 5 pushups and 5 squats are explosive (push up fast, small jump on squats). All other reps stay controlled.'],
+    [3, 'Full explosive', 'Every pushup and squat rep is fast on the way up (hands leave the floor if you can, jump on squats). Lower under control.'],
+    [4, 'Weighted', 'Explosive like month 3, plus a backpack of ' + loadKg(4) + ' kg on pushups and squats.'],
+    [5, 'More weight', 'Same as month 4, with ' + 2 + ' kg more in the backpack each month (month 5: ' + loadKg(5) + ' kg, month 6: ' + loadKg(6) + ' kg).']
+  ];
+  const phaseInfo = m => { const p = PHASES[Math.min(m, 5) - 1]; return { m, name: p[1], text: m >= 5 ? 'Explosive reps with a backpack of ' + loadKg(m) + ' kg on pushups and squats.' : p[2] }; };
+  const BAG = 'Backpack: books or water bottles, weigh it so you know the kg. ';
+  const phaseCue = (id, m, j) => {
+    if (id !== 'push' && id !== 'squat') return '';
+    if (m === 2) return j === 1 ? 'Month 2: make the first 5 reps explosive. Then slow down.' : '';
+    if (m < 3) return '';
+    const kg = loadKg(m);
+    return 'Month ' + m + ': fast up, slow down.' + (kg ? ' ' + BAG + 'Load: ' + kg + ' kg.' : '') + ' If a tendon or joint aches, do that rep controlled. It still counts.';
+  };
+
+  root.Guide = { HOW, STRETCH, HEAT, RULES, PHASES, phaseInfo, phaseCue, loadKg };
 })(typeof self !== 'undefined' ? self : this);

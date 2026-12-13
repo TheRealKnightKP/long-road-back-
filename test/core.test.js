@@ -167,4 +167,27 @@ t('belt thresholds', () => {
   assert.strictEqual(C.beltFor(38000).name, 'Black');
 });
 
+t('monthly phases: 30-day blocks, override, counts unchanged', () => {
+  const s = fresh();
+  const d = n => C.addDays(s.settings.start, n - 1);
+  assert.strictEqual(C.phaseMonth(s, d(1)), 1);
+  assert.strictEqual(C.phaseMonth(s, d(30)), 1);
+  assert.strictEqual(C.phaseMonth(s, d(31)), 2);
+  assert.strictEqual(C.phaseMonth(s, d(61)), 3);
+  assert.strictEqual(C.phaseMonth(s, d(-5)), 1);
+  s.settings.phaseMonth = 4;
+  assert.strictEqual(C.phaseMonth(s, d(1)), 4);
+  const G = require('../web/guide.js').Guide;
+  assert.strictEqual(G.loadKg(3), 0);
+  assert.strictEqual(G.loadKg(4), 5);
+  assert.strictEqual(G.loadKg(6), 9);
+  assert.ok(/first 5/.test(G.phaseCue('push', 2, 1)));
+  assert.strictEqual(G.phaseCue('push', 2, 2), '');
+  assert.strictEqual(G.phaseCue('back', 4, 1), '');
+  assert.ok(/9 kg/.test(G.phaseCue('squat', 6, 1)));
+  const a = JSON.stringify(C.targets(s, d(1)));
+  s.settings.phaseMonth = 0; s.settings.phases = false;
+  assert.strictEqual(JSON.stringify(C.targets(s, d(1))), a, 'phase must not change rep targets');
+});
+
 console.log('\n' + pass + ' tests passed');

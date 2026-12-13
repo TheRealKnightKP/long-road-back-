@@ -32,9 +32,12 @@ const click = el => el.dispatchEvent(new w.MouseEvent('click', { bubbles: true }
   const must = (c, m) => { if (!c) { errors.push('FAIL: ' + m); } };
   must($('#app h1'), 'today renders');
   console.log('today:', $('#app h1').textContent, '|', $$('.cp').length, 'checkpoints');
+  must(/Month 1: Base/.test($('#app').textContent), 'phase banner on Today');
   for (const t of ['quest', 'guide', 'stats', 'settings', 'today']) {
     click($(`#nav [data-t="${t}"]`)); await sleep(20);
     must($('#app').innerHTML.length > 200, t + ' renders');
+    if (t === 'guide') must(/Monthly phases/.test($('#app').textContent) && /Weighted/.test($('#app').textContent), 'guide lists phases');
+    if (t === 'settings') must(/Phase month/.test($('#app').textContent), 'settings has phase month');
     console.log('tab', t, 'ok', $('#app').innerHTML.length, 'bytes');
   }
   // rep buttons

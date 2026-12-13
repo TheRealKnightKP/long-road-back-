@@ -27,7 +27,9 @@
     restDay: { on: false, wd: 0 },
     lighten: false,
     notify: true,
-    nags: true
+    nags: true,
+    phases: true,
+    phaseMonth: 0
   };
 
   /* ---------- date helpers (local time) ---------- */
@@ -57,6 +59,12 @@
     return s.days[k];
   }
   const dayNum = (s, k) => diffDays(s.settings.start, k) + 1;
+  // Training phase = 30-day block since Day 1 (1-based). phaseMonth > 0 overrides it. Rep counts never change.
+  const phaseMonth = (s, k) => {
+    const o = Math.floor(+s.settings.phaseMonth) || 0;
+    if (o > 0) return Math.min(o, 60);
+    return Math.max(1, Math.floor((dayNum(s, k) - 1) / 30) + 1);
+  };
 
   /* ---------- targets ---------- */
   function flareNear(s, k) {
@@ -303,7 +311,7 @@
   }
 
   const api = { EX, REP_IDS, BELTS, XP, BOSS_HP_PER_DAY, HEAL_PER_MISS, DEFAULTS,
-    pad, dkey, parseKey, diffDays, addDays, atTime, weekday, newState, migrate, day, dayNum,
+    pad, dkey, parseKey, diffDays, addDays, atTime, weekday, newState, migrate, day, dayNum, phaseMonth,
     targets, cpProgress, cpDone, dayStatus, dayXP, compute, beltFor, addReps, fillCp, addFlare,
     reminderPlan, widgetData, excused, isRest, lightened, plankSecs, debtFor, flareNear };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Core = api;

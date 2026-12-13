@@ -115,6 +115,7 @@
     if (c.dayNum > total) h += '<div class="banner">Day ' + c.dayNum + ': the 53-day road is done. Keep going.</div>';
     if (!isNative && !(window.matchMedia && matchMedia('(display-mode: standalone)').matches))
       h += '<div class="banner">Tip: install the Android app (APK) for reliable reminders and the home-screen widget. See Setup.</div>';
+    if (S.settings.phases) { const ph = G.phaseInfo(C.phaseMonth(S, k)); h += '<div class="banner"><b>Month ' + ph.m + ': ' + esc(ph.name) + '.</b> ' + esc(ph.text) + '</div>'; }
     if (C.lightened(S, k)) h += '<div class="banner warn">Flare-up mode is on: today\'s reps and plank are halved.</div>';
     const debt = C.debtFor(S, k), dk = Object.keys(debt);
     if (dk.length) h += '<div class="banner warn">Carry-over in checkpoint 1: ' + dk.map(id => '+' + debt[id] + ' ' + EXBY[id].name.toLowerCase().split(' (')[0]).join(', ') + ' (half of yesterday\'s misses).</div>';
@@ -184,6 +185,8 @@
       const g = G.HOW[id];
       h += '<details><summary>' + esc(g.title) + '</summary><p class="cue">' + esc(g.cue) + '</p><ol>' + g.steps.map(s => '<li>' + esc(s) + '</li>').join('') + '</ol><ul>' + g.tips.map(s => '<li>' + esc(s) + '</li>').join('') + '</ul></details>';
     });
+    h += '<h2>Monthly phases</h2><details><summary>How training gets harder</summary><p class="muted small">Rep counts stay the same. Each 30-day block from Day 1 changes how the reps are done.</p><ul>' +
+      [1, 2, 3, 4, 5].map(m => { const ph = G.phaseInfo(m); return '<li><b>Month ' + (m === 5 ? '5+' : m) + ': ' + esc(ph.name) + '.</b> ' + esc(G.PHASES[m - 1][2]) + '</li>'; }).join('') + '</ul></details>';
     h += '<h2>Cool-down stretches</h2><details><summary>The 7-minute routine</summary><ol>' +
       G.STRETCH.map(s => '<li><b>' + esc(s.name) + '</b> (' + s.secs + ' s' + (s.sides === 2 ? ' each side' : '') + '). ' + esc(s.how) + '</li>').join('') + '</ol></details>';
     h += '<h2>Heat and hives</h2><details open><summary>Stay safe</summary><ul>' + G.HEAT.map(s => '<li>' + esc(s) + '</li>').join('') + '</ul></details>';
@@ -233,6 +236,8 @@
     h += '<h2>Options</h2><div class="card">' +
       set('Weekly rest day', '<span><input type="checkbox" data-set="restOn"' + (s.restDay.on ? ' checked' : '') + '> <select data-set="restWd">' + DOW.map((d, i) => '<option value="' + i + '"' + (s.restDay.wd === i ? ' selected' : '') + '>' + d + '</option>').join('') + '</select></span>') +
       set('Flare-up mode (halve reps next day)', '<input type="checkbox" data-set="lighten"' + (s.lighten ? ' checked' : '') + '>') +
+      set('Monthly phases (explosive, then weights)', '<input type="checkbox" data-set="phases"' + (s.phases ? ' checked' : '') + '>') +
+      set('Phase month (0 = automatic)', '<input type="number" min="0" max="60" data-set="phaseMonth" value="' + (s.phaseMonth || 0) + '">') +
       set('Reminders', '<input type="checkbox" data-set="notify"' + (s.notify ? ' checked' : '') + '>') +
       set('Extra nudges (+20, +45 min, 22:30)', '<input type="checkbox" data-set="nags"' + (s.nags ? ' checked' : '') + '>') + '</div>';
     h += '<h2>Android app</h2><div class="card">' + (isNative
@@ -340,7 +345,8 @@
       foot = '<button data-g="plus">+15 s</button><button class="pri" data-g="skiprest">Skip rest</button>';
     } else if (st.t === 'set') {
       const g = G.HOW[st.id];
-      body = '<div class="muted">' + esc(g.title) + ' · set ' + st.j + ' of ' + st.of + '</div><div class="big">' + st.n + '</div><div class="mid">reps</div><div class="cue">' + esc(g.cue) + '</div>' +
+      const pc = S.settings.phases ? G.phaseCue(st.id, C.phaseMonth(S, todayKey()), st.j) : '';
+      body = '<div class="muted">' + esc(g.title) + ' · set ' + st.j + ' of ' + st.of + '</div><div class="big">' + st.n + '</div><div class="mid">reps</div><div class="cue">' + esc(g.cue) + '</div>' + (pc ? '<div class="cue"><b>' + esc(pc) + '</b></div>' : '') +
         '<details class="gsteps"><summary>How to</summary><ol>' + g.steps.map(x => '<li>' + esc(x) + '</li>').join('') + '</ol></details>';
       foot = '<button data-g="skip">Skip</button><button class="pri" data-g="setdone">Set done ✓</button>';
     } else if (st.t === 'hold') {
@@ -478,7 +484,8 @@
     else if (k === 'restSec') s.restSec = Math.max(10, Math.min(180, +v || 45));
     else if (k === 'restOn') s.restDay.on = v;
     else if (k === 'restWd') s.restDay.wd = +v;
-    else if (k === 'lighten' || k === 'notify' || k === 'nags') s[k] = v;
+    else if (k === 'lighten' || k === 'notify' || k === 'nags' || k === 'phases') s[k] = v;
+    else if (k === 'phaseMonth') s.phaseMonth = Math.max(0, Math.min(60, Math.floor(+v) || 0));
     prev = null; save(); changed(); toast('Saved.');
   });
 
