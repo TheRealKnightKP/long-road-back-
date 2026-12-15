@@ -30,7 +30,8 @@
     nags: true,
     phases: true,
     phaseMonth: 0,
-    amrap: true
+    amrap: true,
+    ramp: true
   };
 
   /* ---------- date helpers (local time) ---------- */
@@ -73,6 +74,15 @@
     return !!((a && a.flares && a.flares.length) || (b && b.flares && b.flares.length));
   }
   const lightened = (s, k) => !!s.settings.lighten && flareNear(s, k);
+  // Eased days: 3-day ramp at the start, a "bad day" a third, flare-up half. The smallest applies. Counts as complete.
+  const RAMP = [0.5, 0.75, 1];
+  const isMin = (s, k) => !!(s.days[k] && s.days[k].min);
+  const rampFactor = (s, k) => {
+    if (!s.settings.ramp) return 1;
+    const n = dayNum(s, k);
+    return n >= 1 && n <= RAMP.length ? RAMP[n - 1] : 1;
+  };
+  const loadFactor = (s, k) => Math.min(isMin(s, k) ? 1 / 3 : 1, rampFactor(s, k), lightened(s, k) ? 0.5 : 1);
   const isRest = (s, k) => !!s.settings.restDay.on && weekday(k) === s.settings.restDay.wd;
   const plankSecs = (s, k) => Math.min(60, 30 + 5 * Math.floor((Math.max(dayNum(s, k), 1) - 1) / 7));
 
@@ -83,12 +93,12 @@
 
   // targets before any carry-over debt
   function baseTargets(s, k) {
-    const f = lightened(s, k) ? 0.5 : 1;
+    const f = loadFactor(s, k);
     const pl = plankSecs(s, k);
     return [0, 1, 2].map(i => {
       const t = { plank: Math.round(pl * f) };
       for (const id of REP_IDS) t[id] = Math.round(EX.find(e => e.id === id).base[i] * f);
-      if (i === 0) t.run = 1;
+      if (i === 0 && !isMin(s, k)) t.run = 1;
       return t;
     });
   }
@@ -122,11 +132,12 @@
 
   function targets(s, k) {
     const t = baseTargets(s, k);
-    const debt = debtFor(s, k);
+    const debt = isMin(s, k) ? {} : debtFor(s, k);
     for (const id in debt) t[0][id] += debt[id];
     return t;
   }
 
+  function setMin(s, k, on) { day(s, k).min = !!on; }
   function cpProgress(s, k, i) { return progressVs(s, k, i, targets(s, k)[i]); }
   function cpDone(s, k, i) { return doneVs(cpProgress(s, k, i)); }
 
@@ -313,7 +324,7 @@
 
   const api = { EX, REP_IDS, BELTS, XP, BOSS_HP_PER_DAY, HEAL_PER_MISS, DEFAULTS,
     pad, dkey, parseKey, diffDays, addDays, atTime, weekday, newState, migrate, day, dayNum, phaseMonth,
-    targets, cpProgress, cpDone, dayStatus, dayXP, compute, beltFor, addReps, fillCp, addFlare,
+    targets, loadFactor, isMin, setMin, cpProgress, cpDone, dayStatus, dayXP, compute, beltFor, addReps, fillCp, addFlare,
     reminderPlan, widgetData, excused, isRest, lightened, plankSecs, debtFor, flareNear };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Core = api;
 })(typeof self !== 'undefined' ? self : this);

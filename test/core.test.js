@@ -7,7 +7,9 @@ let pass = 0;
 const t = (name, fn) => { fn(); pass++; console.log('ok  -', name); };
 
 function fresh(firstOpenKey = '2026-12-12', hhmm = '00:00') {
-  return C.newState(T(firstOpenKey, hhmm));
+  const st = C.newState(T(firstOpenKey, hhmm));
+  st.settings.ramp = false; // older tests assume full targets from day 1
+  return st;
 }
 function doAll(s, k) { for (let i = 0; i < 3; i++) C.fillCp(s, k, i); }
 
@@ -188,6 +190,24 @@ t('monthly phases: 30-day blocks, override, counts unchanged', () => {
   const a = JSON.stringify(C.targets(s, d(1)));
   s.settings.phaseMonth = 0; s.settings.phases = false;
   assert.strictEqual(JSON.stringify(C.targets(s, d(1))), a, 'phase must not change rep targets');
+});
+
+t('ramp 50/75/100, bad day = a third with no run and no carry', () => {
+  const s = fresh();
+  const d = n => C.addDays(s.settings.start, n - 1);
+  s.settings.ramp = true;
+  assert.strictEqual(C.targets(s, d(1))[1].push, 17);   // round(33 * 0.5) = round(16.5) = 17
+  assert.strictEqual(C.loadFactor(s, d(2)), 0.75);
+  assert.strictEqual(C.loadFactor(s, d(3)), 1);
+  assert.strictEqual(C.loadFactor(s, d(4)), 1);
+  s.settings.ramp = false;
+  assert.strictEqual(C.loadFactor(s, d(1)), 1);
+  C.setMin(s, d(10), true);
+  assert.ok(Math.abs(C.loadFactor(s, d(10)) - 1 / 3) < 1e-9);
+  assert.strictEqual(C.targets(s, d(10))[0].run, undefined);
+  assert.strictEqual(C.targets(s, d(10))[0].push, 11);
+  C.setMin(s, d(10), false);
+  assert.strictEqual(C.targets(s, d(10))[0].run, 1);
 });
 
 console.log('\n' + pass + ' tests passed');

@@ -116,6 +116,10 @@
     if (!isNative && !(window.matchMedia && matchMedia('(display-mode: standalone)').matches))
       h += '<div class="banner">Tip: install the Android app (APK) for reliable reminders and the home-screen widget. See Setup.</div>';
     if (S.settings.phases) { const ph = G.phaseInfo(C.phaseMonth(S, k)); h += '<div class="banner"><b>Month ' + ph.m + ': ' + esc(ph.name) + '.</b> ' + esc(ph.text) + '</div>'; }
+    { const f = C.loadFactor(S, k);
+      if (C.isMin(S, k)) h += '<div class="banner"><b>Bad day mode.</b> Today is a third of the reps, no run, no penalty. It counts.</div>';
+      else if (f < 1 && !C.lightened(S, k)) h += '<div class="banner"><b>Ramp day.</b> Today is ' + Math.round(f * 100) + '% of the full routine. It counts.</div>';
+      h += '<div class="small" style="margin:6px 0"><button data-a="minday">' + (C.isMin(S, k) ? 'Back to normal today' : 'Bad day? Use a third today') + '</button></div>'; }
     if (C.lightened(S, k)) h += '<div class="banner warn">Flare-up mode is on: today\'s reps and plank are halved.</div>';
     const debt = C.debtFor(S, k), dk = Object.keys(debt);
     if (dk.length) h += '<div class="banner warn">Carry-over in checkpoint 1: ' + dk.map(id => '+' + debt[id] + ' ' + EXBY[id].name.toLowerCase().split(' (')[0]).join(', ') + ' (half of yesterday\'s misses).</div>';
@@ -236,6 +240,7 @@
     h += '<h2>Options</h2><div class="card">' +
       set('Weekly rest day', '<span><input type="checkbox" data-set="restOn"' + (s.restDay.on ? ' checked' : '') + '> <select data-set="restWd">' + DOW.map((d, i) => '<option value="' + i + '"' + (s.restDay.wd === i ? ' selected' : '') + '>' + d + '</option>').join('') + '</select></span>') +
       set('Flare-up mode (halve reps next day)', '<input type="checkbox" data-set="lighten"' + (s.lighten ? ' checked' : '') + '>') +
+      set('3-day ramp at the start (50%, 75%, 100%)', '<input type="checkbox" data-set="ramp"' + (s.ramp ? ' checked' : '') + '>') +
       set('Guide: as many reps as you can per set', '<input type="checkbox" data-set="amrap"' + (s.amrap ? ' checked' : '') + '>') +
       set('Monthly phases (explosive, then weights)', '<input type="checkbox" data-set="phases"' + (s.phases ? ' checked' : '') + '>') +
       set('Phase month (0 = automatic)', '<input type="number" min="0" max="60" data-set="phaseMonth" value="' + (s.phaseMonth || 0) + '">') +
@@ -471,6 +476,7 @@
     guide1(el) { const i = +el.dataset.i, id = el.dataset.id; openGuide('cp', i, buildSteps(i).filter(s => s.id === id)); },
     stretch() { openGuide('stretch', 0, stretchSteps()); },
     stretchundo() { C.day(S, todayKey()).stretch = false; changed(); },
+    minday() { const k = todayKey(); C.setMin(S, k, !C.isMin(S, k)); changed(); },
     flare() { flareModal(); },
     flaresev(el) { const n = ($('#flnote') || {}).value || ''; C.addFlare(S, todayKey(), +el.dataset.s, n, Date.now()); $('#modal').hidden = true; modalQ = []; toast('Logged. Cool down and rest.'); changed(); },
     scene(el) { $('#modal').hidden = true; modalQ = []; openScene(+el.dataset.n); },
@@ -500,7 +506,7 @@
     else if (k === 'restSec') s.restSec = Math.max(10, Math.min(180, +v || 45));
     else if (k === 'restOn') s.restDay.on = v;
     else if (k === 'restWd') s.restDay.wd = +v;
-    else if (k === 'lighten' || k === 'notify' || k === 'nags' || k === 'phases' || k === 'amrap') s[k] = v;
+    else if (k === 'lighten' || k === 'notify' || k === 'nags' || k === 'phases' || k === 'amrap' || k === 'ramp') s[k] = v;
     else if (k === 'phaseMonth') s.phaseMonth = Math.max(0, Math.min(60, Math.floor(+v) || 0));
     prev = null; save(); changed(); toast('Saved.');
   });

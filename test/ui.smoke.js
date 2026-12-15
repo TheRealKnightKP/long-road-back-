@@ -57,7 +57,7 @@ const click = el => el.dispatchEvent(new w.MouseEvent('click', { bubbles: true }
     await sleep(10);
   }
   console.log('guided closed:', $('#guided').hidden);
-  { const stt = JSON.parse(w.localStorage.getItem('lrb.v1')); const pp = stt.days[k].cp.map(p => p.r.push || 0); console.log('push per checkpoint:', pp.join(',')); must(Math.max.apply(null, pp) >= 33, 'as-many-as-you-can guide logs the full 33 pushups'); }
+  { const stt = JSON.parse(w.localStorage.getItem('lrb.v1')); const pp = stt.days[k].cp.map(p => p.r.push || 0); console.log('push per checkpoint:', pp.join(',')); const mx = Math.max.apply(null, pp), tg = w.Core.targets(stt, k)[pp.indexOf(mx)].push; console.log('guided target:', tg); must(mx >= tg, 'as-many-as-you-can guide logs the full target pushups'); }
   const c = w.Core.compute(JSON.parse(w.localStorage.getItem('lrb.v1')), Date.now(), JSON.parse(fs.readFileSync(path.join(web, 'story.json'), 'utf8')));
   console.log('totalXP after guided session:', c.totalXP);
   // flare modal
